@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PID Water Level Control Terminal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #050a14;
+            --panel-bg: rgba(10, 25, 47, 0.85);
+            --neon-cyan: #daeaeb;
+            --neon-amber: #0bc6ff;
+            --neon-red: #ff003c;
+            --neon-green: #39ff14;
+            --text-glow: 0 0 10px rgba(0, 242, 255, 0.5);
+            --amber-glow: 0 0 12px rgba(255, 190, 11, 0.6);
+            --border-glow: 0 0 15px rgba(0, 242, 255, 0.2);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background: radial-gradient(circle at center, #0a192f 0%, #050a14 100%);
+            color: #e6f1ff;
+            margin: 0;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        header {
+            background: rgba(5, 10, 20, 0.9);
+            border-bottom: 2px solid var(--neon-cyan);
+            padding: 32px 20px;
+            text-align: center;
+            box-shadow: var(--border-glow);
+        }
+
+        h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2.8rem;
+            font-weight: 900;
+            margin: 0;
+            letter-spacing: 6px;
+            color: var(--neon-cyan);
+            text-shadow: var(--text-glow);
+            text-transform: uppercase;
+        }
+
+        .nav-links {
+            margin-top: 18px;
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 18px;
+        }
+
+        .nav-links a {
+            color: var(--neon-cyan);
+            text-decoration: none;
+            font-weight: 700;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: 0.3s;
+        }
+
+        .nav-links a:hover { text-shadow: var(--text-glow); color: white; }
+
+        /* --- TWO-STATE MODE SWITCHER --- */
+        .mode-bar {
+            max-width: 1180px;
+            margin: 25px auto 0;
+            padding: 0 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .mode-tabs {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .mode-tab {
+            padding: 12px 20px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.82rem;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            cursor: pointer;
+            background: rgba(10, 25, 47, 0.7);
+            border: 2px solid rgba(0, 242, 255, 0.3);
+            color: #8892b0;
+            border-radius: 4px;
+            transition: 0.25s;
+        }
+
+        .mode-tab.active-sim {
+            border-color: var(--neon-amber);
+            color: var(--neon-amber);
+            background: rgba(255, 190, 11, 0.12);
+            box-shadow: 0 0 15px rgba(255, 190, 11, 0.25);
+        }
+
+        .mode-tab.active-live {
+            border-color: var(--neon-green);
+            color: var(--neon-green);
+            background: rgba(57, 255, 20, 0.12);
+            box-shadow: 0 0 15px rgba(57, 255, 20, 0.25);
+        }
+
+        .blynk-badge {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.78rem;
+            padding: 10px 14px;
+            border-radius: 4px;
+            border: 1px solid rgba(0, 242, 255, 0.35);
+            background: rgba(0, 0, 0, 0.4);
+            color: #8892b0;
+            letter-spacing: 1px;
+        }
+
+        .blynk-badge.online  { border-color: var(--neon-green); color: var(--neon-green); }
+        .blynk-badge.offline { border-color: var(--neon-amber); color: var(--neon-amber); }
+        .blynk-badge.error   { border-color: var(--neon-red);   color: var(--neon-red); }
+
+        .container {
+            max-width: 1180px;
+            margin: 25px auto 50px;
+            display: grid;
+            grid-template-columns: 1.05fr 1.2fr;
+            gap: 28px;
+            padding: 0 20px;
+        }
+
+        .alert-banner {
+            grid-column: span 2;
+            background: rgba(255, 0, 60, 0.15);
+            border: 2px solid var(--neon-red);
+            color: var(--neon-red);
+            padding: 18px;
+            border-radius: 5px;
+            text-align: center;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 700;
+            letter-spacing: 2px;
+            display: none;
+            box-shadow: 0 0 20px rgba(255, 0, 60, 0.3);
+            animation: glitch 0.5s infinite;
+        }
+
+        @keyframes glitch {
+            0% { transform: translate(0); }
+            20% { transform: translate(-2px, 2px); }
+            40% { transform: translate(-2px, -2px); }
+            60% { transform: translate(2px, 2px); }
+            80% { transform: translate(2px, -2px); }
+            100% { transform: translate(0); }
+        }
+
+        .card {
+            background: var(--panel-bg);
+            border: 1px solid rgba(0, 242, 255, 0.22);
+            padding: 30px;
+            border-radius: 5px;
+            position: relative;
+            box-shadow: var(--border-glow);
+            backdrop-filter: blur(10px);
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: -2px; left: -2px; width: 20px; height: 20px;
+            border-top: 3px solid var(--neon-cyan);
+            border-left: 3px solid var(--neon-cyan);
+        }
+
+        .card::after {
+            content: '';
+            position: absolute;
+            bottom: -2px; right: -2px; width: 20px; height: 20px;
+            border-bottom: 3px solid var(--neon-cyan);
+            border-right: 3px solid var(--neon-cyan);
+        }
+
+        h2 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.95rem;
+            color: var(--neon-cyan);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin: 0 0 22px 0;
+        }
+
+        /* --- WATER TANK VISUALIZATION --- */
+        .tank-wrapper {
+            display: flex;
+            align-items: stretch;
+            justify-content: center;
+            gap: 16px;
+            margin: 10px 0 20px;
+        }
+
+        .tank-ruler {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.72rem;
+            color: #8892b0;
+            text-align: right;
+            padding: 2px 0;
+            user-select: none;
+        }
+
+        .tank-shell {
+            position: relative;
+            width: 240px;
+            height: 340px;
+            background: rgba(2, 10, 22, 0.85);
+            border: 2px solid var(--neon-cyan);
+            border-top: 3px dashed rgba(0, 242, 255, 0.45);
+            border-radius: 4px 4px 14px 14px;
+            overflow: hidden;
+            box-shadow: inset 0 0 25px rgba(0, 242, 255, 0.15), 0 0 18px rgba(0, 242, 255, 0.2);
+        }
+
+        .inlet-stream {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 8px;
+            height: 100%;
+            background: linear-gradient(to bottom, rgba(0, 242, 255, 0.9), rgba(0, 242, 255, 0.2));
+            box-shadow: 0 0 14px var(--neon-cyan);
+            opacity: 0;
+            transition: opacity 0.25s;
+            z-index: 2;
+        }
+
+        .inlet-stream.active {
+            opacity: 1;
+            animation: streamPulse 0.4s infinite alternate;
+        }
+
+        @keyframes streamPulse {
+            from { width: 6px; opacity: 0.7; }
+            to { width: 10px; opacity: 1; }
+        }
+
+        .water-level {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 0%;
+            background: linear-gradient(180deg, rgba(0, 242, 255, 0.55) 0%, rgba(0, 119, 182, 0.85) 60%, rgba(3, 45, 96, 0.95) 100%);
+            transition: height 0.25s ease-out, background 0.3s;
+            z-index: 3;
+        }
+
+        .water-level.overflow {
+            background: linear-gradient(180deg, rgba(255, 0, 60, 0.65) 0%, rgba(150, 0, 35, 0.9) 100%);
+        }
+
+        .wave {
+            position: absolute;
+            top: -12px;
+            left: 0;
+            width: 200%;
+            height: 22px;
+            background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 88.7'%3E%3Cpath d='M800 56.9c-155.5 0-204.9-50-405.5-49.9-200 0-250 49.9-394.5 49.9v31.8h800v-.2-31.6z' fill='%2300f2ff' fill-opacity='0.65'/%3E%3C/svg%3E") repeat-x;
+            background-size: 50% 100%;
+            animation: waveMove 3.2s linear infinite;
+        }
+
+        .wave.wave2 {
+            top: -8px;
+            opacity: 0.45;
+            animation: waveMove 5s linear infinite reverse;
+        }
+
+        @keyframes waveMove {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+
+        .bubbles {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .bubbles.active { opacity: 1; }
+
+        .bubble {
+            position: absolute;
+            bottom: -10px;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.65);
+            animation: rise 1.8s infinite ease-in;
+        }
+
+        .bubble:nth-child(1) { left: 20%; animation-delay: 0s; width: 5px; height: 5px; }
+        .bubble:nth-child(2) { left: 45%; animation-delay: 0.4s; width: 8px; height: 8px; }
+        .bubble:nth-child(3) { left: 65%; animation-delay: 0.8s; width: 4px; height: 4px; }
+        .bubble:nth-child(4) { left: 80%; animation-delay: 1.1s; width: 6px; height: 6px; }
+        .bubble:nth-child(5) { left: 35%; animation-delay: 1.4s; width: 5px; height: 5px; }
+
+        @keyframes rise {
+            0% { transform: translateY(0) scale(0.8); opacity: 0; }
+            25% { opacity: 0.8; }
+            100% { transform: translateY(-280px) scale(1.2); opacity: 0; }
+        }
+
+        .overflow-line {
+            position: absolute;
+            bottom: 92.3%;
+            left: 0;
+            width: 100%;
+            border-top: 2px dashed var(--neon-red);
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        .overflow-line span {
+            position: absolute;
+            right: 6px;
+            top: -18px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.65rem;
+            color: var(--neon-red);
+            background: rgba(5, 10, 20, 0.8);
+            padding: 1px 5px;
+        }
+
+        .setpoint-line {
+            position: absolute;
+            bottom: 50%;
+            left: 0;
+            width: 100%;
+            border-top: 2px dashed var(--neon-amber);
+            box-shadow: var(--amber-glow);
+            z-index: 6;
+            transition: bottom 0.2s ease-out;
+            pointer-events: none;
+        }
+
+        .setpoint-line span {
+            position: absolute;
+            left: 6px;
+            top: -20px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: #050a14;
+            background: var(--neon-amber);
+            padding: 2px 6px;
+            border-radius: 2px;
+        }
+
+        /* --- READOUTS & POTENTIOMETER BOX --- */
+        .right-col {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .setpoint-highlight {
+            border: 1px solid var(--neon-amber);
+            box-shadow: 0 0 18px rgba(255, 190, 11, 0.2);
+        }
+
+        .setpoint-highlight::before {
+            border-top-color: var(--neon-amber);
+            border-left-color: var(--neon-amber);
+        }
+
+        .setpoint-highlight::after {
+            border-bottom-color: var(--neon-amber);
+            border-right-color: var(--neon-amber);
+        }
+
+        .setpoint-highlight h2 { color: var(--neon-amber); }
+
+        .metrics-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            align-items: center;
+        }
+
+        .value-display {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 3.1rem;
+            font-weight: 900;
+            color: white;
+            line-height: 1.1;
+        }
+
+        .value-display.amber { color: var(--neon-amber); text-shadow: var(--amber-glow); }
+        .value-display.cyan  { color: var(--neon-cyan);  text-shadow: var(--text-glow); }
+
+        .unit { font-size: 1.1rem; color: #8892b0; margin-left: 4px; }
+
+        .sub-meta {
+            font-size: 0.95rem;
+            color: #8892b0;
+            margin-top: 6px;
+            letter-spacing: 1px;
+        }
+
+        .pot-control {
+            margin-top: 18px;
+            padding-top: 16px;
+            border-top: 1px solid rgba(255, 190, 11, 0.25);
+        }
+
+        .pot-control label {
+            display: flex;
+            justify-content: space-between;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.78rem;
+            color: var(--neon-amber);
+            margin-bottom: 10px;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 190, 11, 0.2);
+            border: 1px solid var(--neon-amber);
+            border-radius: 4px;
+            outline: none;
+        }
+
+        input[type="range"]:disabled { opacity: 0.45; cursor: not-allowed; }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: var(--neon-amber);
+            box-shadow: var(--amber-glow);
+            cursor: pointer;
+        }
+
+        /* --- MOTOR POWER SECTION --- */
+        .motor-power-box {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            background: rgba(0, 0, 0, 0.35);
+            border: 1px solid rgba(0, 242, 255, 0.25);
+            border-radius: 6px;
+            padding: 16px 18px;
+            margin-bottom: 14px;
+        }
+
+        .motor-impeller {
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            border: 2px solid var(--neon-cyan);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: 0 0 12px rgba(0, 242, 255, 0.25);
+        }
+
+        .motor-impeller svg {
+            width: 34px;
+            height: 34px;
+            fill: var(--neon-cyan);
+            animation: spin 1s linear infinite;
+            animation-play-state: paused;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to   { transform: rotate(360deg); }
+        }
+
+        .motor-power-info { flex: 1; }
+
+        .motor-power-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+        }
+
+        .motor-power-pct {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2.1rem;
+            font-weight: 900;
+            color: var(--neon-green);
+            text-shadow: 0 0 10px rgba(57, 255, 20, 0.4);
+        }
+
+        .pwm-bar-bg {
+            width: 100%;
+            height: 14px;
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid rgba(0, 242, 255, 0.4);
+            border-radius: 3px;
+            overflow: hidden;
+            margin: 8px 0 4px;
+        }
+
+        .pwm-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--neon-cyan), var(--neon-green));
+            transition: width 0.2s ease-out;
+        }
+
+        /* Hardware LEDs */
+        .led-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .led-item {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(0, 242, 255, 0.2);
+            padding: 10px 6px;
+            text-align: center;
+            border-radius: 4px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.7rem;
+            letter-spacing: 1px;
+        }
+
+        .led-dot {
+            display: block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin: 0 auto 6px;
+            background: #233044;
+            transition: 0.2s;
+        }
+
+        .led-dot.on-cyan  { background: var(--neon-cyan);  box-shadow: 0 0 12px var(--neon-cyan); }
+        .led-dot.on-green { background: var(--neon-green); box-shadow: 0 0 12px var(--neon-green); }
+        .led-dot.on-red   { background: var(--neon-red);   box-shadow: 0 0 12px var(--neon-red); }
+
+        .pid-strip {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            margin-top: 16px;
+            padding-top: 14px;
+            border-top: 1px solid rgba(0, 242, 255, 0.15);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.85rem;
+        }
+
+        .pid-pill {
+            flex: 1;
+            text-align: center;
+            background: rgba(0, 242, 255, 0.08);
+            border: 1px solid rgba(0, 242, 255, 0.25);
+            padding: 8px;
+            border-radius: 4px;
+        }
+
+        .pid-pill span { color: var(--neon-cyan); font-weight: 700; }
+
+        .btn-group { display: flex; gap: 12px; margin-top: 16px; }
+
+        button.action-btn {
+            flex: 1;
+            padding: 12px 14px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: 0.25s;
+            background: transparent;
+            border-radius: 3px;
+        }
+
+        .btn-red { border: 2px solid var(--neon-red); color: var(--neon-red); }
+        .btn-red:hover { background: var(--neon-red); color: white; box-shadow: 0 0 18px var(--neon-red); }
+
+        .btn-green { border: 2px solid var(--neon-green); color: var(--neon-green); }
+        .btn-green:hover { background: var(--neon-green); color: black; box-shadow: 0 0 18px var(--neon-green); }
+
+        .hidden { display: none !important; }
+
+        /* Modals */
+        .modal {
+            display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%;
+            background: rgba(2, 5, 10, 0.95); backdrop-filter: blur(8px);
+        }
+
+        .modal-content {
+            background: #0a192f; border: 1px solid var(--neon-cyan);
+            margin: 8% auto; padding: 35px; width: 85%; max-width: 520px; border-radius: 8px; color: white;
+        }
+
+        .close-btn { color: var(--neon-red); float: right; cursor: pointer; font-family: 'Orbitron'; font-weight: 900; }
+
+        @media (max-width: 860px) {
+            h1 { font-size: 1.8rem; letter-spacing: 3px; }
+            .container { grid-template-columns: 1fr; }
+            .alert-banner { grid-column: span 1; }
+            .value-display { font-size: 2.4rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>PID WATER LEVEL TERMINAL</h1>
+        <nav class="nav-links">
+            <a onclick="openModal('locationModal')">[ LOCATION ]</a>
+            <a onclick="openModal('contactModal')">[ TEAM_DATA ]</a>
+            <a href="https://ecu.edu.eg/" target="_blank">[ ECU ]</a>
+        </nav>
+    </header>
+
+    <!-- TWO-STATE MODE SELECTOR -->
+    <div class="mode-bar">
+        <div class="mode-tabs">
+            <button class="mode-tab active-sim" id="tab-sim" onclick="setMode('sim')">[ STATE 1: POTENTIOMETER TEST MODE ]</button>
+            <button class="mode-tab" id="tab-live" onclick="setMode('live')">[ STATE 2: LIVE BLYNK TELEMETRY ]</button>
+        </div>
+        <div id="sim-fault-wrap">
+            <button class="action-btn btn-red" style="flex:none;" onclick="triggerTestFault()">TEST OVERFLOW / FAULT</button>
+        </div>
+        <div id="blynk-status-badge" class="blynk-badge hidden">BLYNK: CONNECTING...</div>
+    </div>
+
+    <div class="container">
+        <div id="alarm-box" class="alert-banner">CRITICAL FAULT: OVERFLOW OR SENSOR TIMEOUT — SAFETY RELAY CUT</div>
+
+        <!-- LEFT CARD: ANIMATED WATER TANK -->
+        <div class="card">
+            <h2>LIVE TANK TELEMETRY (0 – 13 CM)</h2>
+
+            <div class="tank-wrapper">
+                <div class="tank-ruler">
+                    <span>13 cm</span>
+                    <span>12 cm</span>
+                    <span>8 cm</span>
+                    <span>5 cm</span>
+                    <span>2 cm</span>
+                    <span>0 cm</span>
+                </div>
+
+                <div class="tank-shell">
+                    <div class="inlet-stream" id="inlet-stream"></div>
+
+                    <div class="overflow-line">
+                        <span>OVERFLOW 12cm</span>
+                    </div>
+
+                    <div class="setpoint-line" id="setpoint-line">
+                        <span id="setpoint-tag">TARGET: 7.0 cm</span>
+                    </div>
+
+                    <div class="water-level" id="water-level">
+                        <div class="wave"></div>
+                        <div class="wave wave2"></div>
+                        <div class="bubbles" id="bubbles">
+                            <div class="bubble"></div>
+                            <div class="bubble"></div>
+                            <div class="bubble"></div>
+                            <div class="bubble"></div>
+                            <div class="bubble"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="metrics-row" style="text-align:center; margin-top: 10px;">
+                <div>
+                    <div class="sub-meta">MEASURED HEIGHT y(t)</div>
+                    <div class="value-display cyan"><span id="height-val">0.0</span><span class="unit">cm</span></div>
+                </div>
+                <div>
+                    <div class="sub-meta">TRACKING ERROR e(t)</div>
+                    <div class="value-display" style="font-size:2.3rem;"><span id="error-val">0.0</span><span class="unit">cm</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN: POTENTIOMETER CONSTANT + MOTOR POWER & STATUS -->
+        <div class="right-col">
+
+            <!-- POTENTIOMETER CONSTANT CARD -->
+            <div class="card setpoint-highlight">
+                <h2>POTENTIOMETER SETPOINT CONSTANT</h2>
+                <div class="metrics-row">
+                    <div>
+                        <div class="value-display amber"><span id="setpoint-val">7.0</span><span class="unit">cm</span></div>
+                        <div class="sub-meta">RANGE: 2.0 cm – 11.0 cm</div>
+                    </div>
+                    
+                </div>
+
+                <div class="pot-control">
+                    <label for="pot-slider">
+                        <span id="slider-label">TEST POTENTIOMETER CONSTANT</span>
+                        <span>2.0 cm ◄► 11.0 cm</span>
+                    </label>
+                    <input type="range" id="pot-slider" min="2" max="11" step="0.1" value="7.0" oninput="onPotSliderChange(this.value)">
+                </div>
+            </div>
+
+            <!-- MOTOR POWER, LEDS & PID GAINS CARD -->
+            <div class="card">
+                <h2>MOTOR POWER &amp; HARDWARE STATUS</h2>
+
+                <div class="motor-power-box">
+                    <div class="motor-impeller">
+                        <svg id="impeller-svg" viewBox="0 0 24 24">
+                            <path d="M12,11A1,1 0 0,0 11,12A1,1 0 0,0 12,13A1,1 0 0,0 13,12A1,1 0 0,0 12,11M12.5,2C17,2 17.11,5.57 14.75,6.75C13.76,7.24 13.32,8.29 13.13,9.22C13.61,9.42 14.03,9.73 14.35,10.13C18.05,8.13 22.03,8.92 22.03,12.5C22.03,17 18.46,17.1 17.28,14.73C16.78,13.74 15.72,13.3 14.79,13.11C14.59,13.59 14.28,14 13.88,14.34C15.87,18.03 15.08,22 11.5,22C7,22 6.91,18.42 9.27,17.24C10.25,16.75 10.69,15.71 10.89,14.79C10.4,14.59 9.97,14.27 9.65,13.87C5.96,15.85 2,15.07 2,11.5C2,7 5.56,6.89 6.74,9.26C7.24,10.25 8.29,10.68 9.22,10.87C9.41,10.39 9.73,9.97 10.14,9.65C8.15,5.96 8.94,2 12.5,2Z"/>
+                        </svg>
+                    </div>
+                    <div class="motor-power-info">
+                        <div class="motor-power-header">
+                            <span style="font-family:'Orbitron'; font-size:0.85rem; color:#8892b0;">MOTOR POWER</span>
+                            <span class="motor-power-pct" id="motor-power-pct">0%</span>
+                        </div>
+                        <div class="pwm-bar-bg">
+                            <div class="pwm-bar-fill" id="pwm-bar"></div>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; font-size:0.85rem; color:#8892b0;">
+                            <span id="pwm-val">PWM: 0 / 255</span>
+                            <span id="pump-state-text" style="font-weight:700;">STATUS: STANDBY</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="led-grid">
+                    <div class="led-item">
+                        <span class="led-dot" id="led-fill"></span>
+                        FILL
+                    </div>
+                    <div class="led-item">
+                        <span class="led-dot" id="led-ready"></span>
+                        READY
+                    </div>
+                    <div class="led-item">
+                        <span class="led-dot" id="led-fault"></span>
+                        FAULT
+                    </div>
+                    <div class="led-item">
+                        <span class="led-dot on-green" id="led-relay"></span>
+                        RELAY
+                    </div>
+                </div>
+
+                <div class="pid-strip">
+                    <div class="pid-pill">Kp: <span>18.0</span></div>
+                    <div class="pid-pill">Ki: <span>2.0</span></div>
+                    <div class="pid-pill">Kd: <span>4.0</span></div>
+                </div>
+
+                <!-- Simulation Controls -->
+                <div class="btn-group" id="sim-actions">
+                    <button class="action-btn btn-green" onclick="drainTankSim()">SIMULATE DRAIN (-1 CM)</button>
+                    <button class="action-btn btn-red" onclick="resetFault()">RESET FAULT / RELAY</button>
+                </div>
+
+                <!-- Live Blynk Safety Relay Controls (V3) -->
+                <div class="btn-group hidden" id="live-actions">
+                    <button class="action-btn btn-green" onclick="setBlynkRelay(1)">ENABLE SAFETY RELAY (V3=1)</button>
+                    <button class="action-btn btn-red" onclick="setBlynkRelay(0)">EMERGENCY STOP (V3=0)</button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <div id="contactModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('contactModal')">X</span>
+            <h2>TEAM_DATA</h2>
+            <p>&gt; George Hany (192300087)</p>
+            <p>&gt; Bernadette Youssef (192300110)</p>
+            <p>&gt; Youssef Ahmed (192300141)</p>
+            <p>&gt; Thomas Nageh (192300171)</p>
+            <p>&gt; Youssef Hany Leon (192300207)</p>
+            <hr style="border: 1px solid rgba(0,242,255,0.15);">
+            <p>Egyptian Chinese University</p>
+        </div>
+    </div>
+
+    <div id="locationModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('locationModal')">X</span>
+            <h2>ECU LOCATION</h2>
+            <div style="height: 300px; border: 1px solid var(--neon-cyan);">
+                <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3451.2723467472346!2d31.325294824553255!3d30.1111984241639!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x14581594b09ccf73%3A0x52432a756c826b22!2sThe%20Egyptian%20Chinese%20University!5e0" width="100%" height="100%" style="border:0; filter: invert(90%) hue-rotate(180deg);" allowfullscreen=""></iframe>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- BLYNK.CLOUD CONFIGURATION (Region: NY3, Template: TMPL250J6pS9B) ---
+        // V0 = Water Level (cm, Double)
+        // V1 = Setpoint (cm, Double)
+        // V2 = Pump Power (%, Integer 0..100)
+        // V3 = Safety Relay (0 = Cutoff / OFF, 1 = Enabled / ON)
+        // V4 = System Status ("READY", "FILLING", "IDLE", "SAFETY STOP", "SENSOR FAULT", "OVERFLOW FAULT")
+        const BLYNK_AUTH = "2Ni-FACXtABYICBBjGSaTsYo5ZS8eLfB";
+        const BLYNK_API  = "https://ny3.blynk.cloud/external/api";
+
+        // --- TANK & PID CONSTANTS (Matching your ESP32 code) ---
+        const TANK_HEIGHT_CM  = 13.0;
+        const MIN_SETPOINT_CM = 2.0;
+        const MAX_SETPOINT_CM = 11.0;
+        const OVERFLOW_CM     = 12.0;
+        const READY_TOL_CM    = 1.0;
+        const DEADBAND_ON_CM  = 0.4;
+        const DEADBAND_OFF_CM = 0.1;
+        const MIN_PUMP_PWM    = 75;
+        const Kp = 18.0, Ki = 2.0, Kd = 4.0;
+
+        // --- STATE ---
+        let isSimMode = true;
+        let simHeight = 3.0;
+        let simSetpoint = 7.0;
+        let simIntegral = 0.0;
+        let simPrevHeight = 3.0;
+        let simPumpRunning = false;
+        let simFaultCode = 0;
+
+        function openModal(id)  { document.getElementById(id).style.display = "block"; }
+        function closeModal(id) { document.getElementById(id).style.display = "none"; }
+
+        function onPotSliderChange(val) {
+            simSetpoint = parseFloat(val);
+        }
+
+        function setMode(mode) {
+            isSimMode = (mode === 'sim');
+
+            const tabSim  = document.getElementById('tab-sim');
+            const tabLive = document.getElementById('tab-live');
+            const slider  = document.getElementById('pot-slider');
+            const label   = document.getElementById('slider-label');
+
+            tabSim.className  = "mode-tab" + (isSimMode ? " active-sim" : "");
+            tabLive.className = "mode-tab" + (!isSimMode ? " active-live" : "");
+
+            slider.disabled = !isSimMode;
+            label.innerText = isSimMode
+                ? "TEST POTENTIOMETER CONSTANT (DRAG TO TEST)"
+                : "LIVE BLYNK POTENTIOMETER READOUT (FROM ESP32)";
+
+            document.getElementById('sim-actions').classList.toggle('hidden', !isSimMode);
+            document.getElementById('sim-fault-wrap').classList.toggle('hidden', !isSimMode);
+            document.getElementById('live-actions').classList.toggle('hidden', isSimMode);
+            document.getElementById('blynk-status-badge').classList.toggle('hidden', isSimMode);
+
+            if (!isSimMode) {
+                fetchBlynkData();
+            }
+        }
+
+        function drainTankSim() {
+            if (!isSimMode) return;
+            simHeight = Math.max(0, simHeight - 1.0);
+        }
+
+        function triggerTestFault() {
+            if (!isSimMode) return;
+            simHeight = 12.4;
+        }
+
+        function resetFault() {
+            if (!isSimMode) return;
+            simFaultCode = 0;
+            if (simHeight >= OVERFLOW_CM) simHeight = 9.0;
+            simIntegral = 0;
+        }
+
+        // --- UPDATE ALL VISUALS, TANK ANIMATION & MOTOR POWER (BOTH MODES) ---
+        function updateUI(heightCm, setpointCm, pwmOut, faultCode, relayOn = true, statusLabel = "") {
+            const clampedH   = Math.max(0, Math.min(TANK_HEIGHT_CM, heightCm));
+            const clampedS   = Math.max(MIN_SETPOINT_CM, Math.min(MAX_SETPOINT_CM, setpointCm));
+            const clampedPwm = Math.max(0, Math.min(255, Math.round(pwmOut)));
+            const error      = clampedS - clampedH;
+
+            // 1. Water Tank Level & Setpoint Marker
+            const waterPct = (clampedH / TANK_HEIGHT_CM) * 100;
+            const setPct   = (clampedS / TANK_HEIGHT_CM) * 100;
+
+            const waterEl = document.getElementById('water-level');
+            waterEl.style.height = waterPct.toFixed(1) + "%";
+            waterEl.classList.toggle('overflow', clampedH >= OVERFLOW_CM);
+
+            document.getElementById('setpoint-line').style.bottom = setPct.toFixed(1) + "%";
+            document.getElementById('setpoint-tag').innerText = `TARGET: ${clampedS.toFixed(1)} cm`;
+
+            // 2. Pump Stream & Bubble Animations
+            const isFault   = faultCode !== 0 || clampedH >= OVERFLOW_CM;
+            const isPumping = clampedPwm > 0 && !isFault && relayOn;
+            document.getElementById('inlet-stream').classList.toggle('active', isPumping);
+            document.getElementById('bubbles').classList.toggle('active', isPumping);
+
+            // 3. Text Readouts
+            document.getElementById('height-val').innerText   = clampedH.toFixed(1);
+            document.getElementById('error-val').innerText    = (error >= 0 ? "+" : "") + error.toFixed(1);
+            document.getElementById('setpoint-val').innerText = clampedS.toFixed(1);
+
+            const potRatio = (clampedS - MIN_SETPOINT_CM) / (MAX_SETPOINT_CM - MIN_SETPOINT_CM);
+            const adcEst   = Math.round(potRatio * 4095);
+            const adcEl    = document.getElementById('adc-val');
+            const pctEl    = document.getElementById('pot-pct');
+            if (adcEl) adcEl.innerText = `${adcEst} / 4095`;
+            if (pctEl) pctEl.innerText = `${(potRatio * 100).toFixed(1)}% DIAL`;
+            if (!isSimMode) document.getElementById('pot-slider').value = clampedS.toFixed(1);
+
+            // 4. Motor Power % + PWM Bar + Spinning Impeller
+            const powerPct = Math.round((clampedPwm / 255) * 100);
+            document.getElementById('motor-power-pct').innerText = `${powerPct}%`;
+            document.getElementById('pwm-val').innerText         = `PWM: ${clampedPwm} / 255`;
+            document.getElementById('pwm-bar').style.width       = powerPct + "%";
+
+            const impeller = document.getElementById('impeller-svg');
+            if (isPumping) {
+                const spinDuration = Math.max(0.22, 1.4 - (powerPct / 100) * 1.15);
+                impeller.style.animationDuration  = spinDuration.toFixed(2) + "s";
+                impeller.style.animationPlayState = "running";
+            } else {
+                impeller.style.animationPlayState = "paused";
+            }
+
+            // 5. Status LEDs & Fault Banner
+            const isReady = !isFault && relayOn && Math.abs(error) <= READY_TOL_CM;
+
+            document.getElementById('led-fill').className  = "led-dot" + (isPumping ? " on-cyan" : "");
+            document.getElementById('led-ready').className = "led-dot" + (isReady ? " on-green" : "");
+            document.getElementById('led-fault').className = "led-dot" + (isFault ? " on-red" : "");
+            document.getElementById('led-relay').className = "led-dot" + (relayOn && !isFault ? " on-green" : "");
+
+            const alarmBox = document.getElementById('alarm-box');
+            const pumpText = document.getElementById('pump-state-text');
+
+            if (isFault) {
+                alarmBox.style.display = "block";
+                alarmBox.innerText = faultCode === 1
+                    ? "CRITICAL FAULT: ULTRASONIC SENSOR TIMEOUT — RELAY CUTOFF"
+                    : `CRITICAL FAULT: OVERFLOW DETECTED (${clampedH.toFixed(1)} CM >= 12.0 CM) — RELAY CUTOFF`;
+                pumpText.innerText   = "FAULT_LOCKOUT (0% POWER)";
+                pumpText.style.color = "var(--neon-red)";
+            } else if (!relayOn) {
+                alarmBox.style.display = "block";
+                alarmBox.innerText     = "SAFETY STOP ACTIVE — SAFETY RELAY (V3) IS OFF";
+                pumpText.innerText     = "STATUS: SAFETY STOP";
+                pumpText.style.color   = "var(--neon-red)";
+            } else {
+                alarmBox.style.display = "none";
+                if (isPumping) {
+                    pumpText.innerText   = statusLabel ? `STATUS: ${statusLabel}` : "PUMP_ACTIVE";
+                    pumpText.style.color = "var(--neon-cyan)";
+                } else if (isReady) {
+                    pumpText.innerText   = "TARGET_REACHED (READY)";
+                    pumpText.style.color = "var(--neon-green)";
+                } else {
+                    pumpText.innerText   = statusLabel ? `STATUS: ${statusLabel}` : "STANDBY (IDLE)";
+                    pumpText.style.color = "#8892b0";
+                }
+            }
+        }
+
+        // --- STATE 1: POTENTIOMETER TEST SIMULATION (10 Hz PID) ---
+        function runSimulationStep() {
+            if (!isSimMode) return;
+            const dt = 0.1;
+
+            if (simHeight >= OVERFLOW_CM) {
+                simFaultCode = 2;
+                simPumpRunning = false;
+                simIntegral = 0;
+                updateUI(simHeight, simSetpoint, 0, simFaultCode, false, "OVERFLOW FAULT");
+                return;
+            }
+
+            const error = simSetpoint - simHeight;
+            const derivative = -(simHeight - simPrevHeight) / dt;
+            simPrevHeight = simHeight;
+
+            if (error <= DEADBAND_OFF_CM) simPumpRunning = false;
+            else if (error >= DEADBAND_ON_CM) simPumpRunning = true;
+
+            const pTerm  = Kp * error;
+            const dTerm  = Kd * derivative;
+            const preOut = pTerm + Ki * simIntegral + dTerm;
+
+            const satHigh = (preOut >= 255 && error > 0);
+            const satLow  = (preOut <= 0 && error < 0);
+            if (simPumpRunning && !satHigh && !satLow) {
+                simIntegral = Math.max(0, Math.min(80, simIntegral + error * dt));
+            }
+
+            const rawOut = pTerm + Ki * simIntegral + dTerm;
+            let pwmOut = 0;
+            if (simPumpRunning && rawOut > 1.0) {
+                const clamped = Math.max(0, Math.min(255, rawOut));
+                pwmOut = Math.round(MIN_PUMP_PWM + (clamped / 255) * (255 - MIN_PUMP_PWM));
+            }
+
+            const fillRateCmPerSec = (pwmOut / 255) * 4.5;
+            const leakRateCmPerSec = 0.08;
+            simHeight = Math.max(0, Math.min(TANK_HEIGHT_CM, simHeight + (fillRateCmPerSec - leakRateCmPerSec) * dt));
+
+            updateUI(simHeight, simSetpoint, pwmOut, simFaultCode, true);
+        }
+
+        // --- STATE 2: LIVE BLYNK.CLOUD POLLING ---
+        async function fetchBlynkData() {
+            if (isSimMode) return;
+            const badge = document.getElementById('blynk-status-badge');
+
+            try {
+                const [dataRes, onlineRes] = await Promise.all([
+                    fetch(`${BLYNK_API}/get?token=${BLYNK_AUTH}&v0&v1&v2&v3&v4`),
+                    fetch(`${BLYNK_API}/isHardwareConnected?token=${BLYNK_AUTH}`)
+                ]);
+
+                if (!dataRes.ok) {
+                    throw new Error(`HTTP ${dataRes.status}`);
+                }
+
+                const data     = await dataRes.json();
+                const isOnline = (await onlineRes.text()).trim() === "true";
+
+                badge.className = "blynk-badge " + (isOnline ? "online" : "offline");
+                badge.innerText = isOnline ? "ESP32: ONLINE (BLYNK SYNCED)" : "ESP32: OFFLINE (LAST CLOUD VALUES)";
+
+                const heightCm   = parseFloat(data.v0) || 0;
+                const setpointCm = parseFloat(data.v1) || MIN_SETPOINT_CM;
+                const pumpPct    = Math.max(0, Math.min(100, parseFloat(data.v2) || 0));
+                const pwmOut     = Math.round((pumpPct / 100) * 255);
+                const relayOn    = parseInt(data.v3, 10) === 1;
+                const statusStr  = String(data.v4 || "READY").toUpperCase();
+
+                let faultCode = 0;
+                if (statusStr.includes("SENSOR"))   faultCode = 1;
+                if (statusStr.includes("OVERFLOW")) faultCode = 2;
+
+                updateUI(heightCm, setpointCm, pwmOut, faultCode, relayOn, statusStr);
+            } catch (e) {
+                console.error("BLYNK_SYNC_ERROR:", e);
+                badge.className = "blynk-badge error";
+                badge.innerText = `BLYNK SYNC ERROR (${e.message})`;
+            }
+        }
+
+        // Send V3 Safety Relay toggle directly to Blynk.Cloud
+        async function setBlynkRelay(val) {
+            try {
+                await fetch(`${BLYNK_API}/update?token=${BLYNK_AUTH}&v3=${val}`);
+                fetchBlynkData();
+            } catch (e) {
+                console.error("BLYNK_WRITE_ERROR:", e);
+            }
+        }
+
+        setInterval(runSimulationStep, 100);
+        setInterval(fetchBlynkData, 1000);
+    </script>
+</body>
+</html>
